@@ -3104,4 +3104,111 @@ $noise: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220
     .heroBottom { padding-right: 4.6rem; }              // clears the WhatsApp button
     .heroTab { min-width: 54px; }
   }
+
+  // Two columns side by side: the photo or form takes the height of the column next to it
+  @media (min-width: $bpLg) {
+    .fitRow {
+      align-items: stretch;
+      > * { align-self: center; }
+      > :has(> .roundImg, > .leadCard, > .h-100) { align-self: stretch; }
+      .roundImg {
+        position: relative;
+        aspect-ratio: auto;
+        height: 100%;
+        &::before { content: ''; display: block; padding-top: 62.5%; }
+        img { position: absolute; inset: 0; }
+      }
+      .fitCol { display: flex; flex-direction: column; align-items: flex-start; }
+      .fitCol .roundImg, .h-100 .roundImg { width: 100%; height: auto; flex: 1 0 auto; }
+      .leadCard { height: 100%; }
+      // spare height goes to the message box
+      .leadCard > .row {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto auto 1fr;
+        > * { width: auto; max-width: none; }
+        > :last-child { grid-column: 1 / -1; display: flex; flex-direction: column; }
+        textarea { flex: 1; }
+      }
+    }
+    .row:has(> * > #unitForm) .calcCard { height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+  }
+}
+
+// Free consultation popup --------------------------------------------------
+@layer custom {
+  .consultPop {
+    position: fixed;
+    inset: 0;
+    z-index: 1550;
+    display: grid;
+    place-items: center;
+    padding: 1.2rem;
+    background: rgba($ink, .62);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .35s, visibility .35s;
+    &.isOpen { opacity: 1; visibility: visible; }
+    &.isOpen .consultCard { transform: none; }
+  }
+  .consultCard {
+    position: relative;
+    width: min(100%, 460px);
+    max-height: calc(100dvh - 2.4rem);
+    overflow-y: auto;
+    border-radius: 30px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 50px 100px -30px rgba(0, 0, 0, .6);
+    transform: translateY(26px);
+    transition: transform .45s $easeOut;
+  }
+  .consultHead { padding: 1.8rem 4.4rem 1.6rem 1.8rem; background: linear-gradient(135deg, #FFD166, $sun 60%, #FF9A1F); color: $ink; }
+  .consultIcon {
+    display: grid;
+    place-items: center;
+    width: 48px; height: 48px;
+    margin-bottom: 1rem;
+    border-radius: 15px;
+    background: $ink;
+    color: $sun;
+    font-size: 1.4rem;
+  }
+  .consultTitle { margin: 0 0 .4rem; font-family: $fontDisplay; font-size: 1.6rem; font-weight: 800; line-height: 1.1; letter-spacing: -.03em; }
+  .consultText { margin: 0; font-size: .95rem; line-height: 1.5; }
+  .consultClose {
+    position: absolute;
+    top: 1.1rem; right: 1.1rem;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 44px; height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba($ink, .12);
+    color: $ink;
+  }
+  .consultForm { display: grid; gap: 1rem; padding: 1.6rem 1.8rem 1.8rem; }
+  .consultMore { display: none; }
+
+  @media (max-width: 767.98px), (max-height: 499.98px) {
+    // Small card first: no backdrop, the page behind stays usable
+    .consultPop:not(.isFull) {
+      inset: auto 0 0;
+      padding: .7rem;
+      background: none;
+      .consultCard { width: 100%; max-width: 560px; padding: 1rem; border-radius: 24px; background: linear-gradient(135deg, #FFD166, $sun 60%, #FF9A1F); }
+      .consultHead { padding: 0 3.4rem 0 0; background: none; }
+      .consultForm { display: none; }
+      .consultTitle { font-size: 1.15rem; }
+      .consultText { font-size: .85rem; line-height: 1.4; }
+      .consultClose { top: .6rem; right: .6rem; }
+      .consultMore { display: inline-flex; min-height: 46px; margin-top: .8rem; background: $ink; color: $paper; box-shadow: none; }
+    }
+    .consultPop.isFull { place-items: end center; padding: .7rem; }
+    .consultHead { padding: 1.3rem 4rem 1.2rem 1.4rem; }
+    .consultIcon { display: none; }
+    .consultForm { padding: 1.2rem 1.4rem 1.4rem; gap: .8rem; }
+  }
 }

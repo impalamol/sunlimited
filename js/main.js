@@ -793,6 +793,78 @@
   /* =========================================================
      Inner pages: enquiry form, unit calculator, list filters
      ========================================================= */
+  /* =========================================================
+     Free consultation popup: 5 s after load, once per visit.
+     Phones get a small card first, so the page stays readable.
+     ========================================================= */
+  const POP_KEY = 'sunConsultSeen';
+  const popSeen = () => { try { return !!sessionStorage.getItem(POP_KEY); } catch (e) { return false; } };
+  const markSeen = () => { try { sessionStorage.setItem(POP_KEY, '1'); } catch (e) { /* storage blocked */ } };
+  if (!popSeen()) {
+    const pop = document.createElement('div');
+    pop.className = 'consultPop';
+    pop.id = 'consultPop';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-labelledby', 'consultTitle');
+    pop.setAttribute('aria-hidden', 'true');
+    pop.innerHTML = `
+      <div class="consultCard" data-lenis-prevent>
+        <button class="consultClose" type="button" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        <div class="consultHead">
+          <span class="consultIcon" aria-hidden="true"><i class="bi bi-sun-fill"></i></span>
+          <p class="consultTitle" id="consultTitle">Book a free solar consultation</p>
+          <p class="consultText">Ask our team about system size, savings and subsidy for your roof.</p>
+        </div>
+        <button class="btnSun consultMore" type="button">Book now <i class="bi bi-arrow-up-right" aria-hidden="true"></i></button>
+        <form class="consultForm" data-lead-form="I'd like a free solar consultation." novalidate>
+          <div><label class="formLabel" for="cpName">Name</label><input class="formInput" id="cpName" name="name" type="text" autocomplete="name" required><span class="formError">Please enter your name.</span></div>
+          <div><label class="formLabel" for="cpPhone">Phone number</label><input class="formInput" id="cpPhone" name="phone" type="tel" autocomplete="tel" inputmode="tel" pattern="[0-9+ \\-]{10,15}" required><span class="formError">Please enter a valid phone number.</span></div>
+          <div><label class="formLabel" for="cpLoc">Location <small>(optional)</small></label><input class="formInput" id="cpLoc" name="location" type="text" autocomplete="address-level2"></div>
+          <button class="btnSun btnLg w-100 justify-content-center" type="submit">Book free consultation <i class="bi bi-arrow-up-right" aria-hidden="true"></i></button>
+          <p class="quoteNote mb-0">Opens WhatsApp with your details filled in. Nothing is sent until you tap send.</p>
+        </form>
+      </div>`;
+    body.append(pop);
+    const phone = window.matchMedia('(max-width: 767.98px), (max-height: 499.98px)');
+    let popFocus = null;
+    const goFull = () => {
+      pop.classList.add('isFull');
+      pop.setAttribute('aria-modal', 'true');
+      lock('consult', true);
+      setTimeout(() => $('#cpName').focus({ preventScroll: true }), 300);
+    };
+    const closePop = () => {
+      if (!pop.classList.contains('isOpen')) return;
+      const wasFull = pop.classList.contains('isFull');
+      pop.classList.remove('isOpen', 'isFull');
+      pop.setAttribute('aria-hidden', 'true');
+      pop.removeAttribute('aria-modal');
+      lock('consult', false);
+      if (wasFull) popFocus?.focus?.({ preventScroll: true });
+    };
+    const openPop = () => {
+      if (popSeen()) return;
+      // Never interrupt an open menu, a dialog or someone who is typing
+      if (locks.size || document.hidden || document.activeElement?.matches?.('input, select, textarea')) {
+        setTimeout(openPop, 2000);
+        return;
+      }
+      markSeen();
+      popFocus = document.activeElement;
+      pop.classList.add('isOpen');
+      pop.setAttribute('aria-hidden', 'false');
+      if (!phone.matches) goFull();
+    };
+    $('.consultMore', pop).addEventListener('click', goFull);
+    $('.consultClose', pop).addEventListener('click', closePop);
+    pop.addEventListener('click', e => { if (e.target === pop) closePop(); });
+    pop.addEventListener('keydown', e => { if (pop.classList.contains('isFull')) trapFocus(pop, e); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+    pop.addEventListener('leadsent', closePop);
+    $$('[data-quote-open]').forEach(el => el.addEventListener('click', () => { closePop(); markSeen(); }));
+    setTimeout(openPop, 5000);
+  }
+
   $$('[data-lead-form]').forEach(f => {
     const check = el => {
       const ok = el.checkValidity() && !(el.required && !el.value.trim());
@@ -810,7 +882,9 @@
       const rows = [['Name', 'name'], ['Phone', 'phone'], ['Email', 'email'], ['Location', 'location'], ['Inquiry', 'message']]
         .filter(([, k]) => (d.get(k) || '').trim())
         .map(([label, k]) => `${label}: ${d.get(k).trim()}`);
-      window.open(waLink(`Hello S'unlimited Solar! I have an enquiry from your website.\n\n${rows.join('\n')}`), '_blank', 'noopener');
+      window.open(waLink(`Hello S'unlimited Solar! ${f.dataset.leadForm || 'I have an enquiry from your website.'}\n\n${rows.join('\n')}`), '_blank', 'noopener');
+      try { sessionStorage.setItem('sunConsultSeen', '1'); } catch (err) { /* storage blocked */ }
+      f.dispatchEvent(new CustomEvent('leadsent', { bubbles: true }));
     });
   });
 
