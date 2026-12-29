@@ -115,18 +115,29 @@
   const moveIndicator = () => {
     const active = navLinks.find(l => l.classList.contains('isActive'));
     if (!indicator || !active) return;
+    // measured from the pill itself, because some links sit inside a dropdown wrapper
+    const pill = indicator.parentElement;
+    const x = active.getBoundingClientRect().left - pill.getBoundingClientRect().left - pill.clientLeft;
     indicator.style.width = `${active.offsetWidth}px`;
-    indicator.style.transform = `translateX(${active.offsetLeft}px)`;
+    indicator.style.transform = `translateX(${x}px)`;
   };
+  // Re-measure when web fonts or a resize change the link widths
+  if (indicator && 'ResizeObserver' in window) {
+    const navSize = new ResizeObserver(() => moveIndicator());
+    navSize.observe(indicator.parentElement);
+    navLinks.forEach(l => navSize.observe(l));
+  }
   const setActive = id => {
     navLinks.forEach(l => l.classList.toggle('isActive', l.getAttribute('href') === `#${id}`));
     moveIndicator();
   };
-  if ('IntersectionObserver' in window) {
+  // Section tracking only applies to links that point at a section of this page
+  const sectionLinks = navLinks.filter(l => l.getAttribute('href').startsWith('#'));
+  if (sectionLinks.length && 'IntersectionObserver' in window) {
     const navObs = new IntersectionObserver(entries => {
       entries.forEach(en => { if (en.isIntersecting) setActive(en.target.id); });
     }, { rootMargin: '-45% 0px -50% 0px' });
-    navLinks.map(l => $(l.getAttribute('href'))).filter(Boolean).forEach(s => navObs.observe(s));
+    sectionLinks.map(l => $(l.getAttribute('href'))).filter(Boolean).forEach(s => navObs.observe(s));
   }
   window.addEventListener('resize', moveIndicator);
   document.fonts?.ready.then(moveIndicator);
@@ -333,7 +344,7 @@
       }
     }
 
-    if (stackCards.length && !reduceMotion) updateStack(vh);
+    if (stackCards?.length && !reduceMotion) updateStack(vh);
 
     if (ctaPanel && !reduceMotion) {
       const r = ctaPanel.getBoundingClientRect();
@@ -778,4 +789,66 @@
     else if (panel?.classList.contains('isOpen')) setQuote(false);
     else setMenu(false);
   });
+
+  /* =========================================================
+     Inner pages: enquiry form, unit calculator, list filters
+     ========================================================= */
+  $$('[data-lead-form]').forEach(f => {
+    const check = el => {
+      const ok = el.checkValidity() && !(el.required && !el.value.trim());
+      el.classList.toggle('isInvalid', !ok);
+      el.setAttribute('aria-invalid', String(!ok));
+      el.parentElement.querySelector('.formError')?.classList.toggle('isShown', !ok);
+      return ok;
+    };
+    f.addEventListener('input', e => { if (e.target.classList.contains('isInvalid')) check(e.target); });
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const bad = $$('input, textarea', f).filter(el => !check(el));
+      if (bad.length) { bad[0].focus(); return; }
+      const d = new FormData(f);
+      const rows = [['Name', 'name'], ['Phone', 'phone'], ['Email', 'email'], ['Location', 'location'], ['Inquiry', 'message']]
+        .filter(([, k]) => (d.get(k) || '').trim())
+        .map(([label, k]) => `${label}: ${d.get(k).trim()}`);
+      window.open(waLink(`Hello S'unlimited Solar! I have an enquiry from your website.\n\n${rows.join('\n')}`), '_blank', 'noopener');
+    });
+  });
+
+  // Units calculator: same formula as the existing site (4.5 units per kW per day, 70 sq ft per kW)
+  const unitForm = $('#unitForm');
+  unitForm?.addEventListener('submit', e => {
+    e.preventDefault();
+    const units = $('#units');
+    const ok = +units.value > 0;
+    units.classList.toggle('isInvalid', !ok);
+    units.setAttribute('aria-invalid', String(!ok));
+    $('#unitsError').classList.toggle('isShown', !ok);
+    if (!ok) { units.focus(); return; }
+    const kw = +units.value / (+new FormData(unitForm).get('cycle') * 4.5);
+    $('#kw').textContent = kw.toFixed(2);
+    $('#sqft').textContent = fmt(Math.round(kw * 70));
+  });
+
+  // Filter buttons + "show more" for the portfolio and blog lists
+  const grid = $('[data-filter-grid]');
+  if (grid) {
+    const step = +grid.dataset.step || Infinity;
+    const items = [...grid.children];
+    const more = $('#showMore');
+    const btns = $$('[data-filter]');
+    let cat = 'all', shown = step;
+    const draw = () => {
+      const match = items.filter(i => cat === 'all' || i.dataset.cat.split(' ').includes(cat));
+      items.forEach(i => { i.hidden = true; });
+      match.slice(0, shown).forEach(i => { i.hidden = false; i.classList.add('isIn'); });
+      if (more) more.hidden = match.length <= shown;
+    };
+    btns.forEach(b => b.addEventListener('click', () => {
+      cat = b.dataset.filter; shown = step;
+      btns.forEach(x => { x.classList.toggle('isActive', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      draw();
+    }));
+    more?.addEventListener('click', () => { shown += step; draw(); });
+    draw();
+  }
 })();
